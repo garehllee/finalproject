@@ -1,4 +1,4 @@
-﻿Group[a] Members: Michele Hratko, Garrett Lee, Tarun Bathini
+Group[a] Members: Michele Hratko, Garrett Lee
 
 
 We are investigating the Yelp Open Dataset. The dataset includes nearly 7M reviews across over 150,000 businesses in 11 metropolitan areas. It also includes over 200,000 photos. We approach it at three levels, moving from the behavior of reviewing, to what reviews show us, to what we can infer about them.
@@ -27,3 +27,24 @@ With the popularity of food tracking apps like Yelp to rate restaurants and leav
 
 [a]The proposal should include the names of the members of your group and a short (1-2 pages) description of the data science problem you plan to address. You should clearly explain the main dataset that you will use. You should also think about at least one other data source that you might use to augment your data. This could be something like census data or location data. Remember that finding the right question(s) to ask is an important skill you are learning during this course so we put emphasis on it when we evaluate the final project. 
 Unless granted instructor permission, you should work in groups of 4 people. If you are looking for project partners, please use the Piazza discussion board. Once you have a team, sign up for a Canvas group (see below) and I will create your project repository via classroom50:
+
+
+Sketches and Data Analysis
+
+Data Processing:
+
+We downloaded Yelp’s dataset, and it’s split into 6 separate JSON files. The first JSON includes business data like name, address, city, state, number of reviews, average rating, and tags for restaurant types (ie Mexican). The second JSON includes review data like the user, rating, date, and review text contents. The third JSON is user data like name, number of reviews written, and number of friends on Yelp. The fourth JSON is business checkins, the fifth is tips that users are writing to businesses to provide suggestions, and the final JSON is photos with captions and tags. 
+
+All together, the datasets are too large to even upload to Github, so we need to start by pulling out a more manageable section of the data. 
+
+From there, there is data cleanup to do regarding missing data. Businesses are also tagged with random string IDs, perhaps to anonymize them, but this may make it more difficult to handle the data. 
+
+The first big step though is reducing the data and then figuring out which JSONs we want to focus on or combine before cleaning so we aren’t wasting our efforts across this giant dataset.  
+
+System Design 
+
+We have a few initial ideas for the system design, but we’re expecting to explore more as we dive deeper into the actual data. Our initial idea is to have a map with each of the eleven cities plotted with circles whose size encodes the proportion of reviews to population. That would allow us to see a general trend. Then, things can get much more specific as we zoom in, with the potential to encode additional information in the color of the background. 
+
+We were also interested in looking at how factors like color or lightness affect the polarity of reviews. We could perform a sentiment analysis of each review that has a photo and check for a trend. We could also make a box-and-whisker chart based on the star ratings. 
+
+Essentially the web page will start looking with a high level look at reviewing trends across populations before getting into details about what specific reviews can tell us. 

@@ -15,3 +15,16 @@ python -m streamlit run app.py
 - `dataset/census/us-10m.json` – US state/county TopoJSON (vega-datasets).
 - `dataset/processed/*.csv` – small files the app reads. Rebuild with `python prep_data.py` (streams the business JSON out of the archive parts, matches each business to a county, joins census data).
 - `dataset/processed/review_sample.csv` – ~147k reviews read from the start of the (truncated) review file. Rebuild with `python prep_reviews.py`.
+
+### Photos
+Yelp's photo download (`Yelp-Photos.zip`, ~7.5 GB) is too big for GitHub. `split_photos.py` shuffles the photos
+(fixed seed, so it's repeatable) and packs them into 90 MB tar parts. Because the order is random, **any first few
+parts are a representative random sample** -- push only as many as you need.
+
+```bash
+python split_photos.py ~/Downloads/Yelp-Photos.zip                  # all ~200k photos, shuffled (~80 parts)
+python split_photos.py ~/Downloads/Yelp-Photos.zip --sample 20000   # just a random 20k (~8 parts)
+```
+
+Output in `dataset/yelp_photos/`: `photos.json` (all photo metadata), `photo_parts.csv` (photo -> part),
+`photos.part_000.tar`, ... Push parts in batches of ~15 (GitHub rejects pushes over ~2 GB).

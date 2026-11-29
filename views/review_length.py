@@ -19,7 +19,7 @@ reviews = load_reviews()
 st.title("What's in a review?")
 st.markdown(
     "Do people write more when they're unhappy? Each box shows how long reviews are "
-    "at one star rating, using a sample of real Yelp reviews."
+    "at one star rating, using a random sample of Yelp reviews."
 )
 
 # ---------------------------------------------------------------- filters (one row)
@@ -117,7 +117,6 @@ bar_labels = bars.mark_text(align="left", dx=4, fontSize=12, color="#333").encod
 st.altair_chart((bars + bar_labels).properties(height=220), width="stretch")
 
 st.caption(
-    "Source: Yelp Open Dataset reviews. The review file in the repo's archive is cut off, "
-    f"so this page uses the first {len(reviews):,} reviews that can be read from it "
-    f"({year_min}–{year_max})."
+    f"Source: Yelp Open Dataset — a random sample of {len(reviews):,} of its ~7 million "
+    f"reviews ({year_min}–{year_max}), built by prep_reviews.py."
 )

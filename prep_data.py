@@ -67,7 +67,7 @@ class _Parts(io.RawIOBase):
 def load_businesses() -> pd.DataFrame:
     parts = sorted(glob.glob(str(DATASET / "yelp_dataset.tar.part_*")))
     stream = io.BufferedReader(_Parts(parts), buffer_size=1 << 20)
-    with tarfile.open(fileobj=stream, mode="r|gz") as tar:
+    with tarfile.open(fileobj=stream, mode="r|*") as tar:
         for member in tar:
             if member.name.endswith("yelp_academic_dataset_business.json"):
                 raw = tar.extractfile(member).read()

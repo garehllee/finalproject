@@ -47,15 +47,22 @@ def entry_cost(size: int) -> int:
 
 def iter_entries(zip_path: Path, read_data: bool):
     """Yield (name, size, fileobj-or-None) for every file in the download, looking
-    inside any .tar / .tar.gz nested in the zip."""
+    inside any .tar / .tar.gz nested in the zip. Also accepts a (gzipped) tar that
+    was given a .zip name."""
+    if not zipfile.is_zipfile(zip_path):
+        with tarfile.open(zip_path, mode="r|*") as tar:
+            for m in tar:
+                if m.isfile():
+                    yield m.name, m.size, (tar.extractfile(m) if read_data else None)
+        return
     with zipfile.ZipFile(zip_path) as zf:
         for zi in zf.infolist():
             if zi.is_dir() or "__MACOSX" in zi.filename:
                 continue
             lower = zi.filename.lower()
             if lower.endswith((".tar", ".tar.gz", ".tgz")):
-                mode = "r|" if lower.endswith(".tar") else "r|gz"
-                with zf.open(zi) as raw, tarfile.open(fileobj=raw, mode=mode) as tar:
+                # "r|*" auto-detects compression: Yelp's ".tar" files are really gzipped
+                with zf.open(zi) as raw, tarfile.open(fileobj=raw, mode="r|*") as tar:
                     for m in tar:
                         if m.isfile():
                             yield m.name, m.size, (tar.extractfile(m) if read_data else None)

@@ -2,8 +2,8 @@
 (data built by prep_photos.py from the photo parts in dataset/photos/)"""
 from pathlib import Path
 
-import altair as alt
 import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
 
 DATA = Path(__file__).parent.parent / "dataset" / "processed"
@@ -31,10 +31,10 @@ def load_photos():
 
 photos = load_photos()
 
-st.title("Does photo color go with the rating?")
+st.title("Do photo color and brightness relate to business ratings?")
 st.markdown(
-    "Each Yelp photo is sorted by its **dominant color** (or as *neutral* if it's mostly "
-    "grey, white or black). Each box shows the average star ratings of the businesses "
+    "Each Yelp photo is grouped by its **dominant color** (or as *neutral* if it's mostly "
+    "grey, white or black) or by its brightness. Each box shows the ratings of the businesses "
     "behind those photos."
 )
 
@@ -79,51 +79,43 @@ stats["lo"] = [df.loc[(df[field] == g) & (df.stars >= q1 - 1.5 * i), "stars"].mi
                for g, q1, i in zip(stats[field], stats.q1, iqr)]
 stats["hi"] = [df.loc[(df[field] == g) & (df.stars <= q3 + 1.5 * i), "stars"].max()
                for g, q3, i in zip(stats[field], stats.q3, iqr)]
-stats["n_label"] = stats["count"].map(lambda n: f"n = {n:,.0f}")
 stats["few"] = stats["count"] < 30
 shown = [g for g in order if g in set(stats[field])]
 
-x = alt.X(f"{field}:N", title=x_title, sort=shown, axis=alt.Axis(labelAngle=0, labelFontSize=12))
-y_scale = alt.Scale(domain=[0.8, 5.2], nice=False)
-tooltip = [
-    alt.Tooltip(f"{field}:N", title=group_by),
-    alt.Tooltip("count:Q", title="Photos", format=","),
-    alt.Tooltip("mean:Q", title="Average rating", format=".2f"),
-    alt.Tooltip("median:Q", title="Median rating", format=".1f"),
-    alt.Tooltip("q1:Q", title="25th percentile", format=".1f"),
-    alt.Tooltip("q3:Q", title="75th percentile", format=".1f"),
-]
-base = alt.Chart(stats).encode(x=x, tooltip=tooltip)
-fill = alt.Color(f"{field}:N", scale=alt.Scale(domain=list(fills), range=list(fills.values())),
-                 legend=None)
+chart = go.Figure()
+for _, row in stats.iterrows():
+    group = row[field]
+    chart.add_trace(go.Box(
+        x=[group], q1=[row.q1], median=[row["median"]], q3=[row.q3],
+        lowerfence=[row.lo], upperfence=[row.hi], mean=[row["mean"]],
+        boxmean=True, boxpoints=False, width=0.48, fillcolor=fills[group],
+        line_color="#444", hoverinfo="skip",
+    ))
 
-whisker = base.mark_rule(color="#444", strokeWidth=1.5).encode(
-    y=alt.Y("lo:Q", title="Business average rating (★)", scale=y_scale,
-            axis=alt.Axis(values=[1, 2, 3, 4, 5])),
-    y2="hi:Q",
-)
-caps = alt.layer(
-    base.mark_tick(color="#444", size=22, thickness=1.5).encode(y="lo:Q"),
-    base.mark_tick(color="#444", size=22, thickness=1.5).encode(y="hi:Q"),
-)
-box = base.mark_bar(size=48, stroke="#444", strokeWidth=1, cornerRadius=3, opacity=0.85).encode(
-    y="q1:Q", y2="q3:Q", color=fill
-)
-median_halo = base.mark_tick(color="white", size=48, thickness=5).encode(y="median:Q")
-median = base.mark_tick(color="#111", size=48, thickness=2.5).encode(y="median:Q")
-mean_pt = base.mark_point(shape="diamond", filled=True, size=90, color="white",
-                          stroke="#111", strokeWidth=1.5).encode(y="mean:Q")
-mean_lbl = base.mark_text(dx=30, align="left", fontSize=12, color="#222").encode(
-    y="mean:Q", text=alt.Text("mean:Q", format=".2f")
-)
-n_lbl = base.mark_text(dy=14, fontSize=11, color="#666").encode(
-    y=alt.datum(1), text="n_label:N"
+# A transparent bar captures clicks even when a box has zero height.
+chart.add_trace(go.Bar(
+    x=shown, y=[4.4] * len(shown), base=0.8, width=0.48,
+    marker_color="rgba(0,0,0,0.01)", customdata=stats[["count", "mean", "median", "q1", "q3"]],
+    hovertemplate=(
+        "<b>%{x}</b><br>Photos: %{customdata[0]:,.0f}<br>"
+        "Average rating: %{customdata[1]:.2f} ★<br>"
+        "Median rating: %{customdata[2]:.1f} ★<br>"
+        "Middle 50%: %{customdata[3]:.1f}–%{customdata[4]:.1f} ★<extra></extra>"
+    ),
+))
+chart.update_layout(
+    height=460, showlegend=False, clickmode="event+select",
+    xaxis=dict(title=x_title, categoryorder="array", categoryarray=shown),
+    yaxis=dict(title="Business average rating (★)", range=[0.8, 5.2], dtick=1),
 )
 
-chart = alt.layer(whisker, caps, box, median_halo, median, mean_pt, mean_lbl, n_lbl).properties(height=460)
-st.altair_chart(chart, width="stretch")
+st.caption("Click a box to see example photos from that group.")
+event = st.plotly_chart(
+    chart, use_container_width=True, key=f"photo_chart_{field}",
+    on_select="rerun", selection_mode="points",
+)
 st.caption(
-    "Box = middle 50% of photos; black line = median; ◆ = average (number beside it); "
+    "Box = middle 50% of photos; solid line = median; dashed line = average; "
     "whiskers reach the lowest/highest ratings within 1.5× the box height. Ratings are each "
     "business's overall Yelp average, so they move in half-star steps — that's why many "
     "boxes share edges. A business with many photos counts once per photo."
@@ -133,15 +125,30 @@ if stats.few.any():
                " — read those boxes with caution.")
 
 # ---------------------------------------------------------------- examples
-if group_by == "Color":
-    with st.expander("What do the color groups look like? Example photos"):
-        ex_dir = DATA / "photo_examples"
-        for color in COLOR_ORDER:
-            slug = color.lower().replace(" / ", "_")
-            files = sorted(ex_dir.glob(f"{slug}__*.jpg"))
-            if not files:
-                continue
-            st.markdown(f"**{color}**")
+selected = event["selection"]["points"]
+group = selected[-1].get("x") if selected else None
+
+
+def example_files(category):
+    slug = category.lower().replace(" / ", "_").replace(" ", "_")
+    prefix = "" if group_by == "Color" else "brightness_"
+    return sorted((DATA / "photo_examples").glob(f"{prefix}{slug}__*.jpg"))
+
+
+if group in shown:
+    st.subheader(f"Example photos — {group}")
+    files = example_files(group)
+    if files:
+        st.image([str(f) for f in files], width=130)
+        st.caption("Examples come from the full photo sample, across metros and photo types.")
+    else:
+        st.info("No example photos are available for this group.")
+
+with st.expander(f"What do the {group_by.lower()} groups look like? Example photos"):
+    for category in order:
+        files = example_files(category)
+        if files:
+            st.markdown(f"**{category}**")
             st.image([str(f) for f in files], width=130)
 
 st.caption(

@@ -5,6 +5,8 @@ Streamlit app with two pages:
 - **What's in a review?** (`views/review_length.py`) – review length by star rating.
 - **Photo colors** (`views/photo_colors.py`) – business rating by the dominant color / brightness of its photos.
 
+The app's prepared datasets are filtered to businesses in 10 selected U.S. metro areas; results do not represent the full Yelp dataset.
+
 ```bash
 python -m pip install -r requirements.txt
 python -m streamlit run app.py

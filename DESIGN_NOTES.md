@@ -3,6 +3,54 @@
 Every choice below was a judgment call, and every one is easy to change. Each item names the file and
 what to edit.
 
+## Typography (PP Mori)
+Where it lives:
+- `.streamlit/config.toml`: page text, headings, widgets, and the `@font-face` rules.
+- `design.py`: chart text for Altair. Plotly picks up the theme font automatically.
+- `prep_fonts.py`: builds the web fonts from `type/*.otf` into `static/fonts/`.
+
+**Files shipped (about 94 KB total, down from 660 KB of OTFs):**
+
+| Weight | Used for |
+|---|---|
+| Regular 400 | Body text, labels, chart ticks |
+| Regular Italic 400 | *Emphasis* |
+| SemiBold 600 | Headings h2–h6, **bold** text, chart titles, legend titles |
+| ExtraBold 800 | The page title (h1) only |
+
+- **Book 300 and ExtraLight 100 are not shipped.** Each extra weight is another download, and thin
+  cuts are hard to read at text sizes. They stay in `type/`; to use one, add it to `FILES` in
+  `prep_fonts.py` and add a `[[theme.fontFaces]]` block.
+
+**Web-font practices applied:**
+- WOFF2 compression.
+- Subset to the Latin character range, with a matching `unicodeRange`, so other characters fall
+  back to the system font instead of showing a missing-glyph box.
+- A system-font fallback stack, so text is readable before PP Mori loads.
+- SemiBold registered for the whole 500–700 range, so bold text gets the real SemiBold cut, not
+  faux bold or ExtraBold.
+
+**Type scale.** "Major third" (each level ×1.25) on a 16 px base:
+
+| Level | Size | Used for |
+|---|---|---|
+| h1 | 39 px | Page title |
+| h2 | 31 px | Chart sections (`st.header`) |
+| h3 | 25 px | Sub-sections (`st.subheader`) |
+| h4 | 20 px | Data-driven headlines (`####`) |
+| Body | 16 px | Text |
+| Chart title | 16 px | |
+| Axis and legend titles | 13 px | |
+| Ticks and data labels | 12 px | |
+
+**Known limits:**
+- **Proportional digits.** PP Mori has no tabular-figure (`tnum`) feature, so the "1" is narrower
+  than other digits and numbers in a column won't line up exactly.
+- **Font loading.** Streamlit's `fontFaces` doesn't expose `font-display`, so on a slow connection
+  text can briefly show in the fallback font.
+- **License.** PP Mori is a commercial Pangram Pangram font. Check that its license covers web use
+  and a public repo before publishing this.
+
 ## App structure (`app.py`)
 - Two sidebar sections: **"The pandemic story"** holds pages 1–3, and **"Sketches"** holds the three
   earlier pages (Reviews vs. population, What's in a review?, Photo colors), unchanged.

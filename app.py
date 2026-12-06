@@ -1,6 +1,9 @@
 import streamlit as st
 
+import design
+
 st.set_page_config(page_title="Yelp and the Pandemic", layout="wide")
+design.enable()  # chart typography (page typography lives in .streamlit/config.toml)
 
 page = st.navigation({
     "The pandemic story": [

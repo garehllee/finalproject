@@ -179,7 +179,7 @@ if city == ALL:
         if len(dd) >= 3:
             ch = dd.this_month.sum() / dd.peak_2019.sum() - 1
             panels.append(city_map(dd, 280, 240, 260, title=f"{c} ({ch:+.0%})", lg="bottom"))
-    st.altair_chart(alt.concat(*panels, columns=3).configure_title(fontSize=13, anchor="start")
+    st.altair_chart(alt.concat(*panels, columns=3).configure_title(fontSize=14)
                     .configure_view(stroke=None), width="content")
     st.caption("Each panel is one city, with its overall change in brackets. All panels share the "
                "same color and circle scales. ZIPs with fewer than 5 reviews in their busiest 2019 "

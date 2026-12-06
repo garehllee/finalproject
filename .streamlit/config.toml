@@ -1,0 +1,54 @@
+# ---------------------------------------------------------------------------
+# Design system: typography (see DESIGN_NOTES.md, "Typography")
+# Fonts are served from static/fonts/ (built by prep_fonts.py from type/*.otf).
+# ---------------------------------------------------------------------------
+[server]
+enableStaticServing = true          # serves ./static at app/static/...
+
+[theme]
+# Body and UI text. If PP Mori hasn't loaded yet, or a character isn't in the subset,
+# the browser falls back to the system UI font, then any sans-serif.
+font = "PP Mori, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif"
+headingFont = "PP Mori, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif"
+codeFont = "monospace"
+
+baseFontSize = 16                   # 1rem; body copy never goes below this
+baseFontWeight = 400
+
+# Type scale: "major third" (each level x1.25), rounded.  h1 page title, h2 chart
+# sections (st.header), h3 sub-sections (st.subheader), h4 data-driven headlines (####).
+headingFontSizes = ["2.44rem", "1.95rem", "1.56rem", "1.25rem", "1rem", "0.875rem"]
+# Weight carries the hierarchy as much as size: ExtraBold only for the page title,
+# SemiBold for every other heading; body text stays Regular.
+headingFontWeights = [800, 600, 600, 600, 600, 600]
+
+# One @font-face per file. unicodeRange matches the subset in prep_fonts.py.
+[[theme.fontFaces]]
+family = "PP Mori"
+url = "app/static/fonts/PPMori-Regular.woff2"
+weight = "400"
+style = "normal"
+unicodeRange = "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+2212, U+2215, U+2248, U+2260, U+2264-2265"
+
+[[theme.fontFaces]]
+family = "PP Mori"
+url = "app/static/fonts/PPMori-RegularItalic.woff2"
+weight = "400"
+style = "italic"
+unicodeRange = "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+2212, U+2215, U+2248, U+2260, U+2264-2265"
+
+# SemiBold answers every request from 500 to 700, so **bold** text and widget labels
+# get the real SemiBold cut instead of the browser jumping to ExtraBold or faking bold.
+[[theme.fontFaces]]
+family = "PP Mori"
+url = "app/static/fonts/PPMori-SemiBold.woff2"
+weight = "500 700"
+style = "normal"
+unicodeRange = "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+2212, U+2215, U+2248, U+2260, U+2264-2265"
+
+[[theme.fontFaces]]
+family = "PP Mori"
+url = "app/static/fonts/PPMori-ExtraBold.woff2"
+weight = "800 900"
+style = "normal"
+unicodeRange = "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+2212, U+2215, U+2248, U+2260, U+2264-2265"

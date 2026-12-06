@@ -6,6 +6,8 @@
 enableStaticServing = true          # serves ./static at app/static/...
 
 [theme]
+primaryColor = "#1F6FB4"
+
 # Body and UI text. If PP Mori hasn't loaded yet, or a character isn't in the subset,
 # the browser falls back to the system UI font, then any sans-serif.
 font = "PP Mori, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif"

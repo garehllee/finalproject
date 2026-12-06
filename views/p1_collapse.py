@@ -8,20 +8,30 @@ from story_common import FOOD, SECTOR_COLORS, SECTORS, monthly
 m = monthly()
 color = alt.Scale(domain=SECTORS, range=SECTOR_COLORS)
 
-st.title("When the reviews stopped")
+st.title("How the pandemic affected local businesses, as seen through Yelp reviews.")
 st.markdown(
-    "We use **Yelp reviews as a stand-in for customer visits**: people who stopped going out in "
-    "2020 also stopped writing reviews. This page shows how far reviews fell in each kind of "
-    "business, and how much they recovered by the end of 2021. The data covers 10 U.S. metro areas."
+    "We used the Yelp Open Dataset, which contains nearly 7 million reviews and more than "
+    "150,000 businesses. Our analysis covers 10 U.S. metro areas. We used review activity as "
+    "a proxy for business visits. As people went out less during the pandemic, review counts "
+    "fell. We compare that decline across business types and places, then forecast how many "
+    "reviews we might have seen without the pandemic."
 )
 
 # ------------------------------------------------------------------ chart 1: reviews over time
-st.header("1. Reviews per month, by type of business")
+st.header("Reviews per month, before and during the pandemic")
 
 st.markdown("**Choose business types to show**")
-cols = st.columns(4)
-picked = [s for i, s in enumerate(SECTORS)
-          if cols[i % 4].checkbox(s, value=s in FOOD + ["Beauty & spas"], key=f"p1_{s}")]
+st.html("""
+<style>
+.st-key-business_type_filters [data-testid="stColumn"] [data-testid="stVerticalBlock"] {
+    row-gap: 0.25rem;
+}
+</style>
+""")
+with st.container(key="business_type_filters"):
+    cols = [column.container(gap=None) for column in st.columns(4)]
+    picked = [s for i, s in enumerate(SECTORS)
+              if cols[i % 4].checkbox(s, value=s in FOOD + ["Beauty & spas"], key=f"p1_{s}")]
 
 months = sorted(m.month.unique())
 fmt_month = lambda s: pd.Timestamp(s + "-01").strftime("%b %Y")
@@ -44,11 +54,17 @@ else:
     apr = t[t.month == "2020-04"].set_index("sector").pct
     dec = t[t.month == "2021-12"].set_index("sector").pct
     if len(apr) and len(dec):
+        april = f"{apr.min():.0%}" if len(apr) == 1 else f"{apr.min():.0%}–{apr.max():.0%}"
+        december = f"{dec.min():.0%}" if len(dec) == 1 else f"{dec.min():.0%}–{dec.max():.0%}"
         st.markdown(
-            f"**In April 2020, reviews fell to {apr.min():.0%}–{apr.max():.0%} of normal** for the "
-            f"business types shown. By December 2021 they had recovered to {dec.min():.0%}–{dec.max():.0%} "
-            f"of normal: {dec.idxmax()} recovered most, {dec.idxmin()} least."
+            f"**In April 2020, reviews fell to {april} of pre-pandemic levels. "
+            f"By December 2021, they had recovered to {december} of the 2019 monthly average.**"
         )
+        if len(dec) > 1 and dec.max() > dec.min():
+            st.markdown(
+                f"{dec.idxmax()} recovered the most by December 2021 and "
+                f"{dec.idxmin()} the least, relative to their 2019 monthly averages."
+            )
 
     t = t[(t.month >= start) & (t.month <= end)]
     t["value"] = t.pct if indexed else t.reviews
@@ -79,19 +95,20 @@ else:
     if indexed:
         layers.append(alt.Chart(pd.DataFrame({"y": [1.0]})).mark_rule(color="#999", strokeDash=[2, 2])
                       .encode(y="y:Q"))
-    st.altair_chart(alt.layer(*layers).properties(height=400), width="stretch")
-    st.caption(
-        "**How to read this:** each line is one type of business. Hover to see every line's value "
+    st.altair_chart(alt.layer(*layers).properties(height=400), use_container_width=True)
+    st.markdown(
+        "Each line is one type of business. Hover to see every line's value "
         "for that month." + (" The dotted line at 100% is a normal 2019 month; below it means fewer "
                               "reviews than normal." if indexed else "")
         + " Data ends December 2021 because the Yelp snapshot stops partway through January 2022."
     )
 
 # ------------------------------------------------------------------ chart 2: peak 2019 vs peak 2021
-st.header("2. Even the best month of 2021 fell short of 2019")
+st.header("Businesses struggled to recover from pre-pandemic highs")
 st.markdown(
-    "For each group we compare its **busiest month in 2019** with its **busiest month in 2021**. "
-    "If business had fully recovered, the two dots would sit on top of each other."
+    "We compare the busiest month in 2019 with the busiest month in 2021. "
+    "The dots overlap when both peak months had the same number of reviews. "
+    "Use the filters to see which business types or cities came closest to their 2019 peaks."
 )
 
 c1, c2 = st.columns([1, 3])
@@ -107,7 +124,7 @@ else:
 g = sub.groupby([key, "month"], as_index=False).reviews.sum()
 g["year"] = g.month.str[:4]
 peaks = (g[g.year.isin(["2019", "2021"])].groupby([key, "year"]).reviews.max()
-         .unstack().dropna().rename(columns={"2019": "peak_2019", "2021": "peak_2021"}))
+         .unstack().reindex(columns=["2019", "2021"]).dropna().rename(columns={"2019": "peak_2019", "2021": "peak_2021"}))
 peaks["change"] = peaks.peak_2021 / peaks.peak_2019 - 1
 peaks["label_x"] = peaks[["peak_2019", "peak_2021"]].max(axis=1)
 peaks = peaks.reset_index().sort_values("change")
@@ -124,6 +141,17 @@ else:
     long = peaks.melt(id_vars=[key, "change"], value_vars=["peak_2019", "peak_2021"],
                       var_name="which", value_name="reviews")
     long["which"] = long.which.map({"peak_2019": "Busiest month of 2019", "peak_2021": "Busiest month of 2021"})
+    dot_colors = {
+        "Busiest month of 2019": "#9E9E9E",
+        "2021 decrease": "#F02032",
+        "2021 increase": "#247A49",
+        "2021 no change": "#575757",
+    }
+    long["dot"] = long["which"]
+    is_2021 = long.which == "Busiest month of 2021"
+    long.loc[is_2021 & long.change.lt(0), "dot"] = "2021 decrease"
+    long.loc[is_2021 & long.change.gt(0), "dot"] = "2021 increase"
+    long.loc[is_2021 & long.change.eq(0), "dot"] = "2021 no change"
     y = alt.Y(f"{key}:N", sort=order, title=None, axis=alt.Axis(labelLimit=260, labelFontSize=12))
     tip = [alt.Tooltip(f"{key}:N", title=label),
            alt.Tooltip("peak_2019:Q", title="Busiest month 2019 (reviews)", format=","),
@@ -133,7 +161,8 @@ else:
         y=y, x=alt.X("peak_2019:Q", title="Reviews in the busiest month"), x2="peak_2021:Q", tooltip=tip)
     dots = alt.Chart(long).mark_circle(size=110, opacity=1).encode(
         y=y, x="reviews:Q",
-        color=alt.Color("which:N", title=None, scale=alt.Scale(range=["#9e9e9e", "#1f77b4"]),
+        color=alt.Color("dot:N", title=None,
+                        scale=alt.Scale(domain=list(dot_colors), range=list(dot_colors.values())),
                         legend=alt.Legend(orient="top", labelLimit=300)),
         tooltip=tip[:1] + [alt.Tooltip("which:N", title=" "),
                            alt.Tooltip("reviews:Q", title="Reviews", format=",")],
@@ -141,9 +170,10 @@ else:
     text = alt.Chart(peaks).mark_text(align="left", dx=8, fontSize=12, color="#333").encode(
         y=y, x=alt.X("label_x:Q"), text=alt.Text("change:Q", format="+.0%"))
     st.altair_chart((link + dots + text).properties(height=max(220, 34 * len(peaks))),
-                    width="stretch")
-    st.caption(
-        "**How to read this:** grey dot = busiest month of 2019, blue dot = busiest month of 2021. "
+                    use_container_width=True)
+    st.markdown(
+        "Light gray dots mark the busiest month of 2019. The 2021 dot is red for a decrease, "
+        "green for an increase, and dark gray for no change. "
         "The number is the % change between them. Rows are sorted from the biggest drop (top) to "
         "the smallest. The x-axis is the raw number of reviews, so large groups sit further right."
     )

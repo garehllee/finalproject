@@ -8,13 +8,13 @@ from story_common import SECTORS, forecast, monthly
 res, metrics, n_series = forecast()
 m = monthly()
 
-st.title("What should have happened")
+st.title("What should have happened had the pandemic not occurred?")
 st.markdown(
-    "How many reviews were *lost* to the pandemic? To answer that we need to know what 2020 and "
-    "2021 would have looked like without it. We trained a **machine-learning model** on "
-    "2014–2019 Yelp data. It learned each city's and business type's normal size, seasonal "
-    "ups and downs, and growth. Then it predicted 2020–2021 **as if the pandemic never happened**. "
-    "The gap between that prediction and what really happened is the pandemic's toll."
+    "We trained a machine-learning model on 2014–2019 Yelp data to estimate what review "
+    "activity would have looked like in 2020 and 2021 without the pandemic. The model learned "
+    "typical review volume, seasonal patterns, and growth for each city and business type. "
+    "Use the filters to compare the gap between expected and actual reviews across cities "
+    "and business categories."
 )
 
 c1, c2 = st.columns(2)
@@ -32,22 +32,24 @@ if sel.empty:
 fc = sel[sel.kind == "forecast"]
 pred, act = fc.predicted.sum(), fc.actual.sum()
 short = 1 - act / pred
-st.markdown(f"#### The model expected {pred:,.0f} reviews in 2020–21. There were {act:,.0f}: "
-            f"**{short:.0%} fewer**.")
+st.markdown(
+    f"**The model expected {pred:,.0f} reviews in 2020–21. Yelp recorded {act:,.0f}.**  \n"
+    f"**That was {abs(short):.0%} {'fewer' if short >= 0 else 'more'} reviews than expected.**"
+)
 k1, k2, k3 = st.columns(3)
-k1.metric("Expected without the pandemic", f"{pred:,.0f}", help="Model prediction, 2020–2021 total")
-k2.metric("What actually happened", f"{act:,.0f}", help="Actual Yelp reviews, 2020–2021 total")
-k3.metric(f"Missing reviews ({short:.0%} of expected)", f"{pred - act:,.0f}",
+k1.metric("Expected reviews", f"{pred:,.0f}", help="Model prediction, 2020–2021 total")
+k2.metric("Actual reviews", f"{act:,.0f}", help="Actual Yelp reviews, 2020–2021 total")
+k3.metric("Gap in reviews", f"{pred - act:+,.0f}",
           help="Expected minus actual, 2020–2021 total")
 
 # ------------------------------------------------------------------ chart 1: predicted vs actual
-st.header("1. Expected vs. actual reviews, month by month")
+st.header("Expected vs. actual reviews, by month")
 hist = (m[m.metro.isin(pick_m) & m.sector.isin(pick_s) & (m.month >= "2018-01") & (m.month < "2020-01")]
         .groupby("date", as_index=False).reviews.sum().rename(columns={"reviews": "actual"}))
 fct = sel.groupby(["date", "kind"], as_index=False)[["predicted", "actual"]].sum()
 act_line = pd.concat([hist, fct[fct.kind == "forecast"][["date", "actual"]]]).sort_values("date")
 
-ACT, PRED, TEST = "Actual reviews", "Expected without pandemic", "Model test: 2019, predicted from 2018 data"
+ACT, PRED, TEST = "Actual reviews", "Expected without pandemic", "2019 model test"
 base_x = alt.X("date:T", title=None, axis=alt.Axis(format="%b %Y"))
 legend = alt.Color("series:N", title=None, scale=alt.Scale(domain=[ACT, PRED, TEST],
                                                            range=["#1f77b4", "#d62728", "#aaaaaa"]),
@@ -64,24 +66,25 @@ tip = alt.Chart(fct).mark_circle(size=60, opacity=0).encode(
     tooltip=[alt.Tooltip("date:T", title="Month", format="%B %Y"),
              alt.Tooltip("predicted:Q", title="Expected", format=",.0f"),
              alt.Tooltip("actual:Q", title="Actual", format=",.0f")])
-st.altair_chart((gap + a + p + tip).properties(height=380), width="stretch")
-st.caption(
-    "**How to read this:** blue = real reviews. Red dashed = what the model expected if the pandemic "
-    "had not happened. **The red shaded gap is the missing reviews.** The grey dashed line in 2019 "
-    "is a test: the same model predicting 2019 using only data up to 2018. It shows how close the "
-    "model gets in a normal year."
+st.altair_chart((gap + a + p + tip).properties(height=380), use_container_width=True)
+st.markdown(
+    "The blue line shows actual reviews. The dashed red line shows the forecast, and the shaded "
+    "area shows the gap between them. The dashed gray line shows how well the model predicted "
+    "2019 using data through 2018."
 )
 
 # ------------------------------------------------------------------ chart 2: shortfall comparison
-st.header("2. Who lost the most?")
+st.header("Who was most affected?")
+st.markdown(
+    "Select business categories or cities to see where review activity fell furthest below "
+    "the forecast. Longer bars show a larger share of expected reviews missing."
+)
 by = st.radio("Compare", ["Types of business", "Cities"], horizontal=True, key="p3_by")
 key = "sector" if by == "Types of business" else "metro"
 s = fc.groupby(key)[["predicted", "actual"]].sum()
 s["shortfall"] = 1 - s.actual / s.predicted
 s = s.reset_index().sort_values("shortfall", ascending=False)
-st.markdown(f"**{s.iloc[0][key]}** lost the most ({s.iloc[0].shortfall:.0%} of expected reviews); "
-            f"**{s.iloc[-1][key]}** lost the least ({s.iloc[-1].shortfall:.0%}).")
-bars = alt.Chart(s).mark_bar(color="#d62728", cornerRadiusEnd=4, height=18).encode(
+bars = alt.Chart(s).mark_bar(color="#508CC6", cornerRadiusEnd=4, height=18).encode(
     y=alt.Y(f"{key}:N", sort=s[key].tolist(), title=None, axis=alt.Axis(labelLimit=260, labelFontSize=12)),
     x=alt.X("shortfall:Q", title="Share of expected 2020–21 reviews that never happened",
             axis=alt.Axis(format="%", tickCount=6)),
@@ -89,8 +92,7 @@ bars = alt.Chart(s).mark_bar(color="#d62728", cornerRadiusEnd=4, height=18).enco
              alt.Tooltip("actual:Q", title="Actual", format=",.0f"),
              alt.Tooltip("shortfall:Q", title="Missing", format=".0%")])
 labels = bars.mark_text(align="left", dx=4, color="#333").encode(text=alt.Text("shortfall:Q", format=".0%"))
-st.altair_chart((bars + labels).properties(height=max(200, 28 * len(s))), width="stretch")
-st.caption("A bar of 40% means 4 in 10 of the reviews the model expected in 2020–21 never came.")
+st.altair_chart((bars + labels).properties(height=max(200, 28 * len(s))), use_container_width=True)
 
 # ------------------------------------------------------------------ model card
 with st.expander("How the model works, and how much to trust it"):

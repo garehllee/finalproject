@@ -62,6 +62,15 @@ what to edit.
   - "About the data on this page", with data notes and caveats.
 - The map is a fixed 820×620 so the framing (computed from the ZIP locations) stays correct.
 
+### Page 2 update: circle style + "All cities"
+- Circles use a proportional-symbol style: pale see-through fill (#f4f4f4 at 55%), a thin dark-gray
+  outline, a blue outline for ZIPs at/above their 2019 peak, and small circles drawn on top of big
+  ones. They're larger than before (up to about 37 px across on the single-city map).
+- The City dropdown has **"All cities"**: 10 small maps (3 per row) sharing one color scale and one
+  circle scale, each titled with that city's overall change. The quarter comparison then ranks ZIPs
+  *within their own city* before pooling, so a $60k ZIP in Boise isn't compared with one in Santa
+  Barbara.
+
 ## Page 3: "What should have happened" (`views/p3_forecast.py`, model in `story_common.py`)
 - **Model**: scikit-learn `HistGradientBoostingRegressor`.
   - It is trained live when the page first loads (about 5 s), then cached.

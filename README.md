@@ -41,3 +41,6 @@ by star rating, and business rating by photo color.
 
 The app reads small pre-built files in `dataset/processed/` and `dataset/census/`. The `prep_*.py`
 scripts rebuild them from the raw sources (see the notes at the top of each script).
+
+## Video Submission
+https://drive.google.com/file/d/1KhxnDSoGZmaFV5BjtME8KgO-mpiSgdre/view?usp=sharing

@@ -17,6 +17,8 @@ python -m streamlit run app.py
 - `dataset/census/county_population_income_2018.csv` – 2018 county population + median household income (Census / USDA ERS, via the JieYingWu/COVID-19_US_County-level_Summaries repo).
 - `dataset/census/us-10m.json` – US state/county TopoJSON (vega-datasets).
 - `dataset/processed/*.csv` – small files the app reads. Rebuild with `python prep_data.py` (streams the business JSON out of the archive parts, matches each business to a county, joins census data).
+- `dataset/processed/monthly_sector_metro.csv`, `zip_monthly.csv`, `zip_shapes_yelp.json` – monthly review counts for the pandemic-story pages. Rebuild with `python prep_story.py` (~1 min).
+- `dataset/census/zip_demographics.csv`, `zip_shapes.json`, `covid_county_monthly.csv` – ZIP-level income and race/ethnicity (ACS 2015–19), ZIP outlines, and NYT county COVID cases. Rebuild with `python prep_census_zip.py` (sources listed at the top of that file).
 - `dataset/processed/review_sample.csv` – a random 200k of the ~7M reviews. Rebuild with `python prep_reviews.py`.
 - `dataset/processed/photo_colors.csv` + `photo_examples/` – dominant color of every photo in `dataset/photos/photos.part_*.tar`. Rebuild with `python prep_photos.py` (re-run it after pushing more photo parts).
 
@@ -32,3 +34,5 @@ python split_photos.py ~/Downloads/Yelp-Photos.zip --sample 20000   # just a ran
 
 Output in `dataset/yelp_photos/` by default (this repo keeps them in `dataset/photos/`, use `--out dataset/photos`): `photos.json` (all photo metadata), `photo_parts.csv` (photo -> part),
 `photos.part_000.tar`, ... Push parts in batches of ~15 (GitHub rejects pushes over ~2 GB).
+
+See `DESIGN_NOTES.md` for the titles, filters and other choices on the pandemic-story pages, and where to change them.

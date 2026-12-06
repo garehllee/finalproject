@@ -44,7 +44,8 @@ what to edit.
   - **Added:** a "Businesses included" sector filter, defaulting to all.
 - **Shading colors**: green for income, purple for % minority, orange for COVID.
 - **Circles** sit at each ZIP's center.
-  - **Size** = |reviews in the chosen month − reviews in that ZIP's busiest month of 2019|.
+  - **Size** = |% change| between the chosen month's reviews and that ZIP's busiest month of 2019
+    (capped at 100%, on a fixed 0–100% scale so sizes compare across months and cities).
   - **Color**: black = below the 2019 peak, blue = at or above it.
   - Comparing against a *peak* makes almost every month look like a drop, even in a normal year.
     That is what the sketch asked for, but "same month of 2019" would be a fairer baseline if you

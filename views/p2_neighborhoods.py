@@ -13,7 +13,7 @@ st.title("Which neighborhoods lost the most?")
 st.markdown(
     "Each shape is a ZIP code, shaded by who lives there (or by local COVID cases). "
     "Each circle shows how far that ZIP's Yelp reviews in the chosen month were from its "
-    "**busiest month of 2019**. Bigger circle = bigger gap."
+    "**busiest month of 2019**, as a percentage. Bigger circle = bigger % gap."
 )
 
 # ------------------------------------------------------------------ filters
@@ -33,9 +33,9 @@ now = per[month] if month in per.columns else 0
 d = pd.DataFrame({"peak_2019": peak19, "this_month": now}).reset_index()
 d = d[d.peak_2019 >= 5]  # ZIPs with almost no 2019 reviews make meaningless circles
 d["diff"] = d.this_month - d.peak_2019
-d["size"] = d["diff"].abs()
-d["direction"] = d["diff"].map(lambda v: "Below 2019 peak" if v < 0 else "At/above 2019 peak")
 d["pct"] = d["diff"] / d.peak_2019
+d["size"] = d.pct.abs().clip(upper=1)  # fixed 0-100% scale, so circles compare across months/cities
+d["direction"] = d["diff"].map(lambda v: "Below 2019 peak" if v < 0 else "At/above 2019 peak")
 
 dc = demo[demo.zip.isin(d.zip)].copy()
 cv = covid[covid.ym == month][["fips", "cases_per_100k"]]
@@ -56,7 +56,7 @@ field, title, fmt, scheme = {
 feats = [f for f in shapes["features"] if f["properties"]["zip"] in set(d.zip)]
 geo = alt.Data(values=feats, format=alt.DataFormat(type="json"))
 lookup_cols = ["zip", field, "median_household_income", "pct_minority", "cases_per_100k",
-               "peak_2019", "this_month", "diff"]
+               "peak_2019", "this_month", "diff", "pct"]
 tips = [
     alt.Tooltip("properties.zip:N", title="ZIP"),
     alt.Tooltip("median_household_income:Q", title="Median income", format="$,.0f"),
@@ -64,7 +64,8 @@ tips = [
     alt.Tooltip("cases_per_100k:Q", title="COVID cases /100k (county)", format=",.0f"),
     alt.Tooltip("peak_2019:Q", title="Reviews, busiest month 2019"),
     alt.Tooltip("this_month:Q", title=f"Reviews, {month}"),
-    alt.Tooltip("diff:Q", title="Difference", format="+,"),
+    alt.Tooltip("pct:Q", title="% change vs 2019 peak", format="+.0%"),
+    alt.Tooltip("diff:Q", title="Difference (reviews)", format="+,"),
 ]
 W, H = 820, 620
 
@@ -90,11 +91,11 @@ areas = alt.Chart(geo).mark_geoshape(stroke="white", strokeWidth=0.6).encode(
 ).transform_lookup(lookup="properties.zip", from_=alt.LookupData(d, "zip", lookup_cols[1:])
                    ).project(**proj)
 
-circles = alt.Chart(d).mark_circle(stroke="white", strokeWidth=0.8, opacity=0.8).encode(
+circles = alt.Chart(d).mark_circle(stroke="white", strokeWidth=0.6, opacity=0.7).encode(
     longitude="lon:Q", latitude="lat:Q",
-    size=alt.Size("size:Q", title="Reviews away from 2019 peak",
-                  scale=alt.Scale(range=[10, 900], domain=[0, max(1, d["size"].max())]),
-                  legend=alt.Legend(orient="right", tickCount=4)),
+    size=alt.Size("size:Q", title="% away from 2019 peak",
+                  scale=alt.Scale(range=[4, 260], domain=[0, 1]),
+                  legend=alt.Legend(orient="right", values=[0.25, 0.5, 0.75, 1], format=".0%")),
     color=alt.Color("direction:N", title=None,
                     scale=alt.Scale(domain=["Below 2019 peak", "At/above 2019 peak"],
                                     range=["#222222", "#1f9bd1"]),

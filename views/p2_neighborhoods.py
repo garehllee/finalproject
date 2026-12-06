@@ -220,7 +220,7 @@ if groups is not None:
     )
     lab = q.mark_text(align="left", dx=6, color="#333", fontWeight="bold").encode(
         text=alt.Text("change:Q", format="+.0%"))
-    st.altair_chart((bars + lab).properties(height=190), use_container_width=True)
+    st.altair_chart((bars + lab).properties(height=190), width="stretch")
 
 
 with st.expander("About the data on this page"):

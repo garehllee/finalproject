@@ -111,7 +111,7 @@ chart.update_layout(
 
 st.caption("Click a box to see example photos from that group.")
 event = st.plotly_chart(
-    chart, use_container_width=True, key=f"photo_chart_{field}",
+    chart, width="stretch", key=f"photo_chart_{field}",
     on_select="rerun", selection_mode="points",
 )
 st.caption(

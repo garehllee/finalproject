@@ -130,7 +130,7 @@ labels = base.mark_text(dx=34, align="left", fontSize=12, color="#333").encode(
 )
 
 chart = alt.layer(whisker, caps, box, median, labels).properties(height=440)
-st.altair_chart(chart, use_container_width=True)
+st.altair_chart(chart, width="stretch")
 st.caption(
     "Box = middle 50% of reviews; dark line = median (number beside it); whiskers reach "
     "the longest and shortest reviews within 1.5× the box height. Very long outliers are hidden."
@@ -173,7 +173,7 @@ rating_trend = alt.Chart(yearly).mark_line(point=True, color="#1f77b4").encode(
 trend_chart = alt.vconcat(length_trend, rating_trend, spacing=8).resolve_scale(
     x="shared", y="independent"
 )
-st.altair_chart(trend_chart, use_container_width=True)
+st.altair_chart(trend_chart, width="stretch")
 st.caption(
     "Each point is the annual average for reviews matching the filters. Hover to see the "
     "sample count; years with fewer sampled reviews are less stable."
@@ -193,7 +193,7 @@ bars = alt.Chart(share).mark_bar(color=RED, opacity=0.8, cornerRadiusEnd=3, size
 bar_labels = bars.mark_text(align="left", dx=4, fontSize=12, color="#333").encode(
     text=alt.Text("share:Q", format=".0%")
 )
-st.altair_chart((bars + bar_labels).properties(height=220), use_container_width=True)
+st.altair_chart((bars + bar_labels).properties(height=220), width="stretch")
 
 st.caption(
     f"Source: Yelp Open Dataset — a random sample of {len(reviews):,} of its ~7 million "
@@ -228,7 +228,7 @@ else:
             alt.Tooltip("importance:Q", title="Mean drop in AUC", format=".4f"),
         ],
     ).properties(height=alt.Step(38))
-    st.altair_chart(importance_chart, use_container_width=True)
+    st.altair_chart(importance_chart, width="stretch")
     st.caption(
         f"Test AUC was {auc:.3f} on {test_size:,} held-out reviews (0.5 is chance). Each bar "
         "shows the average drop in AUC across five shuffles. A drop near zero means the "

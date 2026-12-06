@@ -95,7 +95,7 @@ else:
     if indexed:
         layers.append(alt.Chart(pd.DataFrame({"y": [1.0]})).mark_rule(color="#999", strokeDash=[2, 2])
                       .encode(y="y:Q"))
-    st.altair_chart(alt.layer(*layers).properties(height=400), use_container_width=True)
+    st.altair_chart(alt.layer(*layers).properties(height=400), width="stretch")
     st.markdown(
         "Each line is one type of business. Hover to see every line's value "
         "for that month." + (" The dotted line at 100% is a normal 2019 month; below it means fewer "
@@ -170,7 +170,7 @@ else:
     text = alt.Chart(peaks).mark_text(align="left", dx=8, fontSize=12, color="#333").encode(
         y=y, x=alt.X("label_x:Q"), text=alt.Text("change:Q", format="+.0%"))
     st.altair_chart((link + dots + text).properties(height=max(220, 34 * len(peaks))),
-                    use_container_width=True)
+                    width="stretch")
     st.markdown(
         "Light gray dots mark the busiest month of 2019. The 2021 dot is red for a decrease, "
         "green for an increase, and dark gray for no change. "

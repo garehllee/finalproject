@@ -66,7 +66,7 @@ tip = alt.Chart(fct).mark_circle(size=60, opacity=0).encode(
     tooltip=[alt.Tooltip("date:T", title="Month", format="%B %Y"),
              alt.Tooltip("predicted:Q", title="Expected", format=",.0f"),
              alt.Tooltip("actual:Q", title="Actual", format=",.0f")])
-st.altair_chart((gap + a + p + tip).properties(height=380), use_container_width=True)
+st.altair_chart((gap + a + p + tip).properties(height=380), width="stretch")
 st.markdown(
     "The blue line shows actual reviews. The dashed red line shows the forecast, and the shaded "
     "area shows the gap between them. The dashed gray line shows how well the model predicted "
@@ -92,7 +92,7 @@ bars = alt.Chart(s).mark_bar(color="#508CC6", cornerRadiusEnd=4, height=18).enco
              alt.Tooltip("actual:Q", title="Actual", format=",.0f"),
              alt.Tooltip("shortfall:Q", title="Missing", format=".0%")])
 labels = bars.mark_text(align="left", dx=4, color="#333").encode(text=alt.Text("shortfall:Q", format=".0%"))
-st.altair_chart((bars + labels).properties(height=max(200, 28 * len(s))), use_container_width=True)
+st.altair_chart((bars + labels).properties(height=max(200, 28 * len(s))), width="stretch")
 
 # ------------------------------------------------------------------ model card
 with st.expander("How the model works, and how much to trust it"):

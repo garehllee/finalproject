@@ -134,7 +134,7 @@ map_figure.update_layout(
 )
 st.plotly_chart(
     map_figure,
-    use_container_width=True,
+    width="stretch",
     on_select=select_metro_from_map,
     selection_mode="points",
     key="metro_map",
@@ -198,7 +198,7 @@ if len(sel) > 1:
             alt.Tooltip("population:Q", title="Population (2018)", format=","),
         ],
     ).properties(height=alt.Step(28))
-    st.altair_chart(gap_chart, use_container_width=True)
+    st.altair_chart(gap_chart, width="stretch")
 else:
     st.caption(f"The {metro_choice} sample covers one county, {sel.iloc[0].county}.")
 

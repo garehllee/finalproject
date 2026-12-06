@@ -4,6 +4,10 @@ from pathlib import Path
 import altair as alt
 import pandas as pd
 import streamlit as st
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.inspection import permutation_importance
+from sklearn.metrics import roc_auc_score
+from sklearn.model_selection import train_test_split
 
 DATA = Path(__file__).parent.parent / "dataset"
 RED = "#d62728"
@@ -12,6 +16,38 @@ RED = "#d62728"
 @st.cache_data
 def load_reviews():
     return pd.read_csv(DATA / "processed" / "review_sample.csv")
+
+
+FEATURE_LABELS = {
+    "words": "Review length (word count)",
+    "metro": "Location (metro area)",
+    "year": "Review year",
+    "is_restaurant": "Restaurant status",
+    "useful": "Useful votes",
+    "funny": "Funny votes",
+    "cool": "Cool votes",
+}
+
+
+@st.cache_data(show_spinner="Measuring feature importance…", max_entries=16)
+def rating_importance(features, high_rating):
+    features = features.loc[:, features.nunique() > 1].copy()
+    features = features.astype({"metro": "category"} if "metro" in features else {})
+    train_x, test_x, train_y, test_y = train_test_split(
+        features, high_rating, test_size=0.25, stratify=high_rating, random_state=839
+    )
+    model = HistGradientBoostingClassifier(
+        categorical_features="from_dtype", max_iter=100, random_state=839
+    ).fit(train_x, train_y)
+    auc = roc_auc_score(test_y, model.predict_proba(test_x)[:, 1])
+    importance = permutation_importance(
+        model, test_x, test_y, scoring="roc_auc", n_repeats=5, random_state=839
+    )
+    scores = pd.DataFrame({
+        "feature": [FEATURE_LABELS[column] for column in features],
+        "importance": importance.importances_mean,
+    }).sort_values("importance", ascending=False)
+    return scores, auc, len(test_y)
 
 
 reviews = load_reviews()
@@ -94,10 +130,53 @@ labels = base.mark_text(dx=34, align="left", fontSize=12, color="#333").encode(
 )
 
 chart = alt.layer(whisker, caps, box, median, labels).properties(height=440)
-st.altair_chart(chart, width="stretch")
+st.altair_chart(chart, use_container_width=True)
 st.caption(
     "Box = middle 50% of reviews; dark line = median (number beside it); whiskers reach "
     "the longest and shortest reviews within 1.5× the box height. Very long outliers are hidden."
+)
+
+# ---------------------------------------------------------------- annual trends
+st.subheader("Average review length and rating over time")
+yearly = (
+    df.groupby("year")
+    .agg(
+        reviews=("stars", "size"),
+        average_words=("words", "mean"),
+        average_stars=("stars", "mean"),
+    )
+    .reset_index()
+)
+year_axis = alt.X(
+    "year:Q",
+    title="Review year",
+    axis=alt.Axis(format="d", tickMinStep=1),
+)
+year_tooltip = [
+    alt.Tooltip("year:Q", title="Year", format="d"),
+    alt.Tooltip("reviews:Q", title="Reviews in sample", format=","),
+]
+length_trend = alt.Chart(yearly).mark_line(point=True, color=RED).encode(
+    x=year_axis,
+    y=alt.Y("average_words:Q", title="Average words per review"),
+    tooltip=year_tooltip + [
+        alt.Tooltip("average_words:Q", title="Average words", format=".1f"),
+    ],
+).properties(height=210)
+rating_trend = alt.Chart(yearly).mark_line(point=True, color="#1f77b4").encode(
+    x=year_axis,
+    y=alt.Y("average_stars:Q", title="Average rating (stars)", scale=alt.Scale(domain=[1, 5])),
+    tooltip=year_tooltip + [
+        alt.Tooltip("average_stars:Q", title="Average rating", format=".2f"),
+    ],
+).properties(height=210)
+trend_chart = alt.vconcat(length_trend, rating_trend, spacing=8).resolve_scale(
+    x="shared", y="independent"
+)
+st.altair_chart(trend_chart, use_container_width=True)
+st.caption(
+    "Each point is the annual average for reviews matching the filters. Hover to see the "
+    "sample count; years with fewer sampled reviews are less stable."
 )
 
 # ---------------------------------------------------------------- context bar chart
@@ -114,9 +193,46 @@ bars = alt.Chart(share).mark_bar(color=RED, opacity=0.8, cornerRadiusEnd=3, size
 bar_labels = bars.mark_text(align="left", dx=4, fontSize=12, color="#333").encode(
     text=alt.Text("share:Q", format=".0%")
 )
-st.altair_chart((bars + bar_labels).properties(height=220), width="stretch")
+st.altair_chart((bars + bar_labels).properties(height=220), use_container_width=True)
 
 st.caption(
     f"Source: Yelp Open Dataset — a random sample of {len(reviews):,} of its ~7 million "
     f"reviews ({year_min}–{year_max}), built by prep_reviews.py."
 )
+
+st.subheader("What predicts a higher rating?")
+st.markdown(
+    "The model predicts whether a review gets **4–5 stars** or **1–3 stars** "
+    "using the reviews that match the filters above."
+)
+st.caption(
+    "Yelp links photos to businesses. The data can’t tell us whether an individual review "
+    "included a photo or what its color or brightness was."
+)
+include_votes = st.checkbox("Include votes added after the review was posted")
+columns = list(FEATURE_LABELS) if include_votes else ["words", "metro", "year", "is_restaurant"]
+features = df[columns]
+high_rating = df.stars.ge(4)
+if len(df) < 100 or high_rating.value_counts().reindex([True, False], fill_value=0).min() < 20:
+    st.info("Choose broader filters to include at least 100 reviews and 20 in each rating group.")
+elif not features.nunique().gt(1).any():
+    st.info("Choose broader filters to compare features that vary across reviews.")
+else:
+    scores, auc, test_size = rating_importance(features, high_rating)
+    importance_chart = alt.Chart(scores).mark_bar(color=RED, cornerRadiusEnd=3, size=24).encode(
+        y=alt.Y("feature:N", title=None, sort=scores.feature.tolist()),
+        x=alt.X("importance:Q", title="Drop in test AUC when the feature is shuffled",
+                axis=alt.Axis(format=".3f")),
+        tooltip=[
+            alt.Tooltip("feature:N", title="Feature"),
+            alt.Tooltip("importance:Q", title="Mean drop in AUC", format=".4f"),
+        ],
+    ).properties(height=alt.Step(38))
+    st.altair_chart(importance_chart, use_container_width=True)
+    st.caption(
+        f"Test AUC was {auc:.3f} on {test_size:,} held-out reviews (0.5 is chance). Each bar "
+        "shows the average drop in AUC across five shuffles. A drop near zero means the "
+        "model got little predictive value from that feature. Features fixed by the filters "
+        "are omitted. The bars measure predictive value, without showing whether a feature "
+        "is associated with higher or lower ratings."
+    )

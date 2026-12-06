@@ -1,10 +1,10 @@
 """Page 1: Yelp reviews vs. population (data built by prep_data.py)."""
-import json
 import math
 from pathlib import Path
 
 import altair as alt
 import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
 
 DATA = Path(__file__).parent.parent / "dataset"
@@ -15,12 +15,10 @@ RED = "#d62728"
 def load_data():
     metro = pd.read_csv(DATA / "processed" / "metro_reviews.csv")
     county = pd.read_csv(DATA / "processed" / "county_reviews.csv")
-    census = pd.read_csv(DATA / "census" / "county_population_income_2018.csv")
-    topo = json.loads((DATA / "census" / "us-10m.json").read_text())
-    return metro, county, census, topo
+    return metro, county
 
 
-metro, county, census, topo = load_data()
+metro, county = load_data()
 
 
 def per_1k(df, restaurants_only):
@@ -32,15 +30,13 @@ def per_1k(df, restaurants_only):
     return df
 
 
-def topo_data(feature):
-    return alt.Data(values=topo, format=alt.DataFormat(type="topojson", feature=feature))
-
-
 # ---------------------------------------------------------------- header + filters
 st.title("Who leaves Yelp reviews?")
 st.markdown(
     "Big cities get more reviews simply because more people live there. Dividing "
-    "by population shows which places review **more than their size predicts**."
+    "by population shows which places review **more than their size predicts**. "
+    "This analysis uses a filtered Yelp dataset covering 10 selected U.S. metro areas, "
+    "not the full Yelp dataset."
 )
 
 scope = st.radio("Businesses", ["All businesses", "Restaurants only"], horizontal=True)
@@ -59,139 +55,156 @@ c3.metric(f"Fewest reviews per resident — {low.metro}", f"{low.reviews_per_1k:
 # ---------------------------------------------------------------- 1. national map
 st.subheader("Reviews per 1,000 residents, by metro area")
 
-size_max_metro = metro_df.reviews_per_1k.max()
-states = (
-    alt.Chart(topo_data("states"))
-    .mark_geoshape(fill="#f4f4f4", stroke="#9a9a9a", strokeWidth=0.6)
-)
-metro_points = alt.Chart(metro_df).encode(
-    longitude="lon:Q", latitude="lat:Q"
-)
-bubbles = metro_points.mark_circle(
-    color=RED, opacity=0.6, stroke="white", strokeWidth=1.5
-).encode(
-    size=alt.Size(
-        "reviews_per_1k:Q",
-        title="Reviews per 1,000 residents",
-        scale=alt.Scale(domain=[0, size_max_metro], range=[0, 4000]),
-        legend=alt.Legend(orient="bottom-left", symbolFillColor=RED, symbolStrokeColor=RED,
-                          symbolOpacity=0.6, format=",.0f", tickCount=3),
-    ),
-    tooltip=[
-        alt.Tooltip("metro:N", title="Metro"),
-        alt.Tooltip("reviews_per_1k:Q", title="Reviews per 1,000 residents", format=",.0f"),
-        alt.Tooltip("shown_reviews:Q", title="Reviews", format=","),
-        alt.Tooltip("shown_businesses:Q", title="Businesses", format=","),
-        alt.Tooltip("population:Q", title="Population (2018)", format=","),
-        alt.Tooltip("counties:Q", title="Counties"),
-    ],
-)
-labels = metro_points.mark_text(dy=-4, fontSize=11, color="#333", baseline="bottom").encode(
-    text="metro:N"
-)
-us_map = (
-    alt.layer(states, bubbles, labels)
-    .project(type="albersUsa")
-    .properties(height=480)
-    .configure_view(stroke=None)
-)
-st.altair_chart(us_map, width="stretch")
-st.caption("Circle area is proportional to reviews per 1,000 residents. Hover a circle for details.")
+metro_options = sorted(metro.metro)
+if "metro_choice" not in st.session_state:
+    st.session_state["metro_choice"] = "Philadelphia"
 
-# ---------------------------------------------------------------- 2. zoomed-in map
-st.subheader("Zoom in: reviews vs. household income")
-metro_choice = st.columns([1, 3])[0].selectbox(
-    "Metro area", sorted(metro.metro), index=sorted(metro.metro).index("Philadelphia")
+
+def select_metro_from_map():
+    points = st.session_state["metro_map"].selection.get("points", [])
+    if points:
+        selected_metro = points[0].get("customdata", [None])[0]
+        if selected_metro in metro_options:
+            st.session_state["metro_choice"] = selected_metro
+
+
+size_max_metro = metro_df.reviews_per_1k.max()
+size_ref = 2 * size_max_metro / 60**2
+legend_sizes = [size for size in (200, 400, 600, 800) if size <= size_max_metro]
+legend_items = "".join(
+    '<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;">'
+    f'<span aria-hidden="true" style="display:inline-block;width:{44 * math.sqrt(size / size_max_metro):.0f}px;'
+    f'height:{44 * math.sqrt(size / size_max_metro):.0f}px;border-radius:50%;'
+    'background:#d62728;opacity:0.6;border:1px solid #fff;"></span>'
+    f"{size}</span>"
+    for size in legend_sizes
 )
 st.markdown(
-    "Counties are shaded by median household income (darker = higher). Red circles "
-    "sit at the center of each county's Yelp businesses; outlined counties make up the metro."
+    '<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">'
+    '<strong>Bubble size: reviews per 1,000 residents</strong>'
+    f"{legend_items}</div>",
+    unsafe_allow_html=True,
 )
-
-sel = county_df[county_df.metro == metro_choice]
-
-# Frame the selected metro's counties with some padding (Mercator projection).
-W, H = 900, 560
-pad = 0.25
-min_lon, max_lon = sel.min_lon.min(), sel.max_lon.max()
-min_lat, max_lat = sel.min_lat.min(), sel.max_lat.max()
-dlon, dlat = max_lon - min_lon, max_lat - min_lat
-min_lon, max_lon = min_lon - dlon * pad, max_lon + dlon * pad
-min_lat, max_lat = min_lat - dlat * pad, max_lat + dlat * pad
-
-
-def merc_y(lat):
-    return math.log(math.tan(math.pi / 4 + math.radians(lat) / 2))
-
-
-scale = min(
-    W / math.radians(max_lon - min_lon),
-    H / (merc_y(max_lat) - merc_y(min_lat)),
-)
-center_lat = math.degrees(2 * math.atan(math.exp((merc_y(max_lat) + merc_y(min_lat)) / 2)) - math.pi / 2)
-center = [(min_lon + max_lon) / 2, center_lat]
-projection = dict(type="mercator", scale=scale, center=center, translate=[W / 2, H / 2])
-
-income_lookup = alt.LookupData(census, "fips", ["county", "state", "median_income", "population"])
-all_counties = (
-    alt.Chart(topo_data("counties"))
-    .mark_geoshape(stroke="white", strokeWidth=0.8)
-    .transform_lookup(lookup="id", from_=income_lookup)
-    .encode(
-        color=alt.Color(
-            "median_income:Q",
-            title="Median household income",
-            scale=alt.Scale(range=["#f5f5f5", "#6b6b6b"], domain=[30000, 110000], clamp=True),
-            legend=alt.Legend(format="$,.0f", orient="right", gradientLength=160),
+map_figure = go.Figure(
+    go.Scattergeo(
+        lon=metro_df.lon,
+        lat=metro_df.lat,
+        text=metro_df.metro,
+        customdata=metro_df[
+            ["metro", "reviews_per_1k", "shown_reviews", "shown_businesses", "population", "counties"]
+        ].to_numpy(),
+        mode="markers+text",
+        textposition="top center",
+        textfont=dict(size=11, color="#333"),
+        marker=dict(
+            size=metro_df.reviews_per_1k,
+            sizemode="area",
+            sizeref=size_ref,
+            color=RED,
+            opacity=0.6,
+            line=dict(color="white", width=1.5),
         ),
-        tooltip=[
-            alt.Tooltip("county:N", title="County"),
-            alt.Tooltip("state:N", title="State"),
-            alt.Tooltip("median_income:Q", title="Median household income", format="$,.0f"),
-            alt.Tooltip("population:Q", title="Population (2018)", format=","),
-        ],
+        hovertemplate=(
+            "<b>%{customdata[0]}</b><br>"
+            "Reviews per 1,000 residents: %{customdata[1]:,.0f}<br>"
+            "Reviews: %{customdata[2]:,.0f}<br>"
+            "Businesses: %{customdata[3]:,.0f}<br>"
+            "Population (2018): %{customdata[4]:,.0f}<br>"
+            "Counties: %{customdata[5]}<extra></extra>"
+        ),
+        showlegend=False,
     )
 )
-metro_outline = (
-    alt.Chart(topo_data("counties"))
-    .mark_geoshape(fillOpacity=0, stroke="#111", strokeWidth=1.6)
-    .transform_filter(alt.FieldOneOfPredicate(field="id", oneOf=sel.fips.tolist()))
+map_figure.update_geos(
+    scope="usa",
+    projection_type="albers usa",
+    showland=True,
+    landcolor="#f4f4f4",
+    showsubunits=True,
+    subunitcolor="#9a9a9a",
+    showlakes=False,
+    bgcolor="rgba(0,0,0,0)",
 )
-size_max_county = county_df.reviews_per_1k.max()  # same scale for every metro
-county_bubbles = (
-    alt.Chart(sel)
-    .mark_circle(color=RED, opacity=0.8, stroke="white", strokeWidth=1.5)
-    .encode(
-        longitude="lon:Q",
-        latitude="lat:Q",
-        size=alt.Size(
-            "reviews_per_1k:Q",
-            title="Reviews per 1,000 residents",
-            scale=alt.Scale(domain=[0, size_max_county], range=[0, 6000]),
-            legend=alt.Legend(orient="right", symbolFillColor=RED, symbolStrokeColor=RED,
-                              symbolOpacity=0.8, format=",.0f", tickCount=3),
-        ),
-        tooltip=[
-            alt.Tooltip("county:N", title="County"),
-            alt.Tooltip("reviews_per_1k:Q", title="Reviews per 1,000 residents", format=",.0f"),
-            alt.Tooltip("shown_reviews:Q", title="Reviews", format=","),
-            alt.Tooltip("shown_businesses:Q", title="Businesses", format=","),
-            alt.Tooltip("median_income:Q", title="Median household income", format="$,.0f"),
-            alt.Tooltip("population:Q", title="Population (2018)", format=","),
-        ],
-    )
+map_figure.update_layout(
+    height=520,
+    margin=dict(l=0, r=0, t=10, b=20),
+    paper_bgcolor="rgba(0,0,0,0)",
+    clickmode="event+select",
+    dragmode=False,
 )
-zoom_map = (
-    alt.layer(all_counties, metro_outline, county_bubbles)
-    .project(**projection, clipExtent=[[0, 0], [W, H]])
-    .properties(width=W, height=H)
-    .resolve_scale(size="independent")
-    .configure_view(stroke="#999")
+st.plotly_chart(
+    map_figure,
+    use_container_width=True,
+    on_select=select_metro_from_map,
+    selection_mode="points",
+    key="metro_map",
+    config={"scrollZoom": False, "doubleClick": False, "displayModeBar": False},
 )
-st.altair_chart(zoom_map, width="content")
+st.caption("Coverage: filtered Yelp data for 10 selected U.S. metro areas, not a nationwide sample.")
 st.caption(
-    "Circle sizes use the same scale for every metro, so you can compare across metros. "
-    "Counties with fewer than 25 Yelp businesses are left out."
+    "Click a metro bubble to see its breakdown below, or hover for exact values."
+)
+
+# ---------------------------------------------------------------- 2. metro breakdown
+st.subheader("Where does each metro’s review activity come from?")
+metro_choice = st.columns([1, 3])[0].selectbox(
+    "Metro area", metro_options, key="metro_choice"
+)
+sel = county_df[county_df.metro == metro_choice].copy()
+selected = metro_df.set_index("metro").loc[metro_choice]
+others = metro_df[metro_df.metro != metro_choice]
+others_reviews = others.shown_reviews.sum()
+others_businesses = others.shown_businesses.sum()
+others_population = others.population.sum()
+
+st.markdown(
+    "A metro’s review rate depends on how many Yelp businesses it has per resident "
+    "and how many reviews each business gets on average."
+)
+for column, label, value, benchmark in zip(
+    st.columns(3),
+    ["Reviews per 1,000 residents", "Yelp businesses per 1,000 residents", "Reviews per Yelp business"],
+    [selected.reviews_per_1k, 1000 * selected.shown_businesses / selected.population,
+     selected.shown_reviews / selected.shown_businesses],
+    [1000 * others_reviews / others_population, 1000 * others_businesses / others_population,
+     others_reviews / others_businesses],
+):
+    column.metric(label, f"{value:,.1f}", delta=f"{value - benchmark:+,.1f} vs. others")
+st.caption("Benchmarks pool the other nine sampled metros using the same business filter.")
+
+if len(sel) > 1:
+    sel["county_label"] = sel.county + ", " + sel.state
+    sel["review_share"] = sel.shown_reviews / sel.shown_reviews.sum()
+    sel["population_share"] = sel.population / sel.population.sum()
+    sel["gap"] = 100 * (sel.review_share - sel.population_share)
+    sel = sel.sort_values("gap", ascending=False)
+    leading = sel.iloc[0]
+    st.markdown(
+        f"**{leading.county_label}** accounts for **{leading.review_share:.1%}** of Yelp "
+        f"reviews and **{leading.population_share:.1%}** of residents in the sampled metro counties."
+    )
+    st.caption("Bars to the right show counties whose review share exceeds their population share.")
+    gap_chart = alt.Chart(sel).mark_bar(size=19).encode(
+        y=alt.Y("county_label:N", title=None, sort=sel.county_label.tolist(),
+                axis=alt.Axis(labelLimit=230)),
+        x=alt.X("gap:Q", title="Review share minus population share (percentage points)"),
+        color=alt.condition("datum.gap >= 0", alt.value(RED), alt.value("#5488a4")),
+        tooltip=[
+            alt.Tooltip("county_label:N", title="County"),
+            alt.Tooltip("review_share:Q", title="Share of metro reviews", format=".1%"),
+            alt.Tooltip("population_share:Q", title="Share of metro population", format=".1%"),
+            alt.Tooltip("gap:Q", title="Difference (percentage points)", format="+.1f"),
+            alt.Tooltip("shown_reviews:Q", title="Reviews", format=","),
+            alt.Tooltip("population:Q", title="Population (2018)", format=","),
+        ],
+    ).properties(height=alt.Step(28))
+    st.altair_chart(gap_chart, use_container_width=True)
+else:
+    st.caption(f"The {metro_choice} sample covers one county, {sel.iloc[0].county}.")
+
+st.caption(
+    "Reviews are counted where the business is located. County coverage includes "
+    "counties with at least 25 Yelp businesses in the dataset."
 )
 
 with st.expander(f"Data table — {metro_choice} counties"):

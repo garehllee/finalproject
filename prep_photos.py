@@ -1,5 +1,5 @@
-"""Measure the dominant color of every Yelp photo in dataset/photos/ for the
-"Photo colors" page.
+"""Measure color and brightness of every Yelp photo in dataset/photos/ for the
+photo analysis page.
 
 Reads the photos.part_*.tar files made by split_photos.py (whatever parts are in the
 repo -- they are random samples, so any number of parts works), plus photos.json.
@@ -7,7 +7,7 @@ repo -- they are random samples, so any number of parts works), plus photos.json
 Run:  python prep_photos.py          # ~40k photos: a few minutes
 Output:
     dataset/processed/photo_colors.csv        one row per photo
-    dataset/processed/photo_examples/*.jpg    a few small example photos per color
+    dataset/processed/photo_examples/*.jpg    example photos per color and brightness group
 """
 import io
 import json
@@ -23,7 +23,8 @@ ROOT = Path(__file__).parent
 PHOTOS = ROOT / "dataset" / "photos"
 OUT = ROOT / "dataset" / "processed"
 EXAMPLES = OUT / "photo_examples"
-EXAMPLES_PER_COLOR = 6
+EXAMPLES_PER_GROUP = 6
+BRIGHTNESS_GROUPS = ["Darkest", "Dark", "Medium", "Bright", "Brightest"]
 
 # Hue bins in degrees, red -> purple. Red wraps around 0.
 HUE_BINS = [
@@ -96,7 +97,7 @@ def measure_part(path: Path) -> list:
 
 
 def save_examples(colors: pd.DataFrame):
-    """Save a few clear, small example photos per color for the page."""
+    """Save small example photos for each color and brightness group."""
     EXAMPLES.mkdir(parents=True, exist_ok=True)
     for old in EXAMPLES.glob("*.jpg"):
         old.unlink()
@@ -105,16 +106,31 @@ def save_examples(colors: pd.DataFrame):
         strong = grp.sort_values("color_strength", ascending=False).head(400)
         if color == "Neutral":
             strong = grp
-        picks.append(strong.sample(min(EXAMPLES_PER_COLOR, len(strong)), random_state=839))
+        selected = strong.sample(min(EXAMPLES_PER_GROUP, len(strong)), random_state=839).copy()
+        selected["example_kind"] = "color"
+        selected["example_group"] = color
+        picks.append(selected)
+
+    brightness = colors.copy()
+    brightness["brightness_group"] = pd.qcut(
+        brightness.brightness.round(4), 5, labels=BRIGHTNESS_GROUPS
+    ).astype(str)
+    for group, grp in brightness.groupby("brightness_group", observed=True):
+        selected = grp.sample(min(EXAMPLES_PER_GROUP, len(grp)), random_state=839).copy()
+        selected["example_kind"] = "brightness"
+        selected["example_group"] = group
+        picks.append(selected)
+
     picks = pd.concat(picks)
     for part, grp in picks.groupby("part"):
         with tarfile.open(PHOTOS / part) as tar:
             for r in grp.itertuples():
                 img = Image.open(tar.extractfile(f"photos/{r.photo_id}.jpg")).convert("RGB")
                 img.thumbnail((240, 240))
-                slug = r.color.lower().replace(" / ", "_")
-                img.save(EXAMPLES / f"{slug}__{r.photo_id}.jpg", quality=80)
-    print(f"Saved {len(picks)} example photos to {EXAMPLES}")
+                slug = r.example_group.lower().replace(" / ", "_").replace(" ", "_")
+                prefix = "brightness_" if r.example_kind == "brightness" else ""
+                img.save(EXAMPLES / f"{prefix}{slug}__{r.photo_id}.jpg", quality=80)
+    print(f"Saved {len(picks)} color and brightness example photos to {EXAMPLES}")
 
 
 def business_lookup():

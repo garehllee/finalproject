@@ -80,6 +80,20 @@ what to edit.
   - The model slightly over-predicts in a normal year, so the page says to read the shortfall as an
     upper-end estimate.
 
+## Clarity pass (latest)
+- Every chart has a **headline sentence computed from the data**, so it stays true under any
+  filter (e.g. "In April 2020, reviews fell to 8%–44% of normal…"), plus a **"How to read this"**
+  caption.
+- Plain wording throughout: "type of business" instead of "sector", "Cities" instead of
+  "Locations", "Expected without the pandemic" instead of "forecast".
+- Page 1 now opens in **"% of normal (2019 = 100%)"** mode, with a 100% reference line and a
+  "Lockdowns begin" label. Raw counts are still one click away.
+- Page 2 has a blue "How to read the map" box. It also replaces the hidden scatter plot with a
+  visible bar chart: ZIPs split into four equal groups by the coloring variable, showing the typical
+  drop in each.
+- Page 3's model card is in plain language first ("how much to trust it"), with the technical
+  details below.
+
 ## Data pipeline
 1. `prep_census_zip.py` builds `dataset/census/zip_demographics.csv`, `zip_shapes.json` and
    `covid_county_monthly.csv` from outside sources. The sources are listed in the file header and

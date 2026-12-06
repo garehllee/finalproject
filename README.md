@@ -1,38 +1,43 @@
-# Who leaves Yelp reviews?
+# Yelp and the Pandemic
 
-Streamlit app with two pages:
-- **Reviews vs. population** (`views/reviews_map.py`) – reviews per resident by metro, and a county-level zoom shaded by income.
-- **What's in a review?** (`views/review_length.py`) – review length by star rating.
-- **Photo colors** (`views/photo_colors.py`) – business rating by the dominant color / brightness of its photos.
+**Group 8:** Michele Hratko, Garrett Lee
 
-The app's prepared datasets are filtered to businesses in 10 selected U.S. metro areas; results do not represent the full Yelp dataset.
+How did the COVID-19 pandemic affect local businesses? We use Yelp reviews as a stand-in for
+customer visits and follow them through 2020–2021 across 10 U.S. metro areas in the Yelp Open
+Dataset: which kinds of business lost the most, which neighborhoods were hit hardest, and how
+far activity fell short of what a model trained on pre-pandemic data expected.
+
+## Running the app
 
 ```bash
 python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
-## Data
-- `dataset/yelp_dataset.tar.part_*` – the split Yelp Open Dataset archive (source).
-- `dataset/census/county_population_income_2018.csv` – 2018 county population + median household income (Census / USDA ERS, via the JieYingWu/COVID-19_US_County-level_Summaries repo).
-- `dataset/census/us-10m.json` – US state/county TopoJSON (vega-datasets).
-- `dataset/processed/*.csv` – small files the app reads. Rebuild with `python prep_data.py` (streams the business JSON out of the archive parts, matches each business to a county, joins census data).
-- `dataset/processed/monthly_sector_metro.csv`, `zip_monthly.csv`, `zip_shapes_yelp.json` – monthly review counts for the pandemic-story pages. Rebuild with `python prep_story.py` (~1 min).
-- `dataset/census/zip_demographics.csv`, `zip_shapes.json`, `covid_county_monthly.csv` – ZIP-level income and race/ethnicity (ACS 2015–19), ZIP outlines, and NYT county COVID cases. Rebuild with `python prep_census_zip.py` (sources listed at the top of that file).
-- `dataset/processed/review_sample.csv` – a random 200k of the ~7M reviews. Rebuild with `python prep_reviews.py`.
-- `dataset/processed/photo_colors.csv` + `photo_examples/` – dominant color of every photo in `dataset/photos/photos.part_*.tar`. Rebuild with `python prep_photos.py` (re-run it after pushing more photo parts).
+## Pages
 
-### Photos
-Yelp's photo download (`Yelp-Photos.zip`, ~7.5 GB) is too big for GitHub. `split_photos.py` shuffles the photos
-(fixed seed, so it's repeatable) and packs them into 90 MB tar parts. Because the order is random, **any first few
-parts are a representative random sample** -- push only as many as you need.
+**The pandemic story**
+1. **Pandemic Review Activity**: monthly reviews by type of business, and each type's busiest
+   month of 2019 vs. 2021.
+2. **Change by Neighborhood**: ZIP-code maps of each city, colored by income, % minority
+   residents or COVID cases, with circles showing how far reviews fell from their 2019 peak.
+3. **Alternate reality**: a scikit-learn model (`HistGradientBoostingRegressor`) trained on
+   2014–2019 reviews predicts 2020–21 as if the pandemic never happened, and compares the
+   prediction with reality.
 
-```bash
-python split_photos.py ~/Downloads/Yelp-Photos.zip                  # all ~200k photos, shuffled (~80 parts)
-python split_photos.py ~/Downloads/Yelp-Photos.zip --sample 20000   # just a random 20k (~8 parts)
-```
+**Sketches** (earlier explorations): reviews vs. population by metro and county, review length
+by star rating, and business rating by photo color.
 
-Output in `dataset/yelp_photos/` by default (this repo keeps them in `dataset/photos/`, use `--out dataset/photos`): `photos.json` (all photo metadata), `photo_parts.csv` (photo -> part),
-`photos.part_000.tar`, ... Push parts in batches of ~15 (GitHub rejects pushes over ~2 GB).
+## Data sources
+- [Yelp Open Dataset](https://business.yelp.com/data/resources/open-dataset/): businesses,
+  reviews and photos, filtered to 10 U.S. metro areas. Stored as split archive parts in `dataset/`.
+- U.S. Census American Community Survey 2015–2019, ZIP-level income and race/ethnicity, via
+  [CLIF-REFER](https://github.com/petergraffy/CLIF-REFER) (Apache-2.0); ZIP outlines from
+  [OpenDataDE](https://github.com/OpenDataDE/State-zip-code-GeoJSON); Indigenous share from the
+  2010 Census via [uszipcode](https://github.com/MacHu-GWU/uszipcode-project).
+- COVID-19 cases by county: [The New York Times](https://github.com/nytimes/covid-19-data).
+- County population and income (2018): Census / USDA ERS via
+  [JieYingWu/COVID-19_US_County-level_Summaries](https://github.com/JieYingWu/COVID-19_US_County-level_Summaries).
 
-See `DESIGN_NOTES.md` for the titles, filters and other choices on the pandemic-story pages, and where to change them.
+The app reads small pre-built files in `dataset/processed/` and `dataset/census/`. The `prep_*.py`
+scripts rebuild them from the raw sources (see the notes at the top of each script).

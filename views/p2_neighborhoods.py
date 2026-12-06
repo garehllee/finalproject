@@ -185,9 +185,9 @@ if city == ALL:
             ch = dd.this_month.sum() / dd.peak_2019.sum() - 1
             panels.append(city_map(dd, 280, 240, 260, title=alt.Title(c, subtitle=f"{ch:+.0%} vs. 2019 peak"), lg="bottom"))
     st.altair_chart(alt.concat(*panels, columns=3).resolve_scale(color="shared", size="shared")
-                    .configure_view(stroke=None), use_container_width=False)
+                    .configure_view(stroke=None), width="content")
 else:
-    st.altair_chart(city_map(d, 820, 620, 1100).configure_view(stroke=None), use_container_width=False)
+    st.altair_chart(city_map(d, 820, 620, 1100).configure_view(stroke=None), width="content")
 
 st.markdown(
     f"ZIP color shows {map_label.lower()}. Larger circles show a bigger change from the 2019 peak. "
